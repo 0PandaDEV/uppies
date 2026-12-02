@@ -9,7 +9,11 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"uppies/internal/store"
 )
@@ -72,9 +76,52 @@ type webhookPayload struct {
 	Text           string `json:"text"`
 }
 
-// body builds the request body in the format the channel kind expects.
-func body(kind string, e Event) ([]byte, error) {
-	switch kind {
+const MaxBodyLength = 4096
+
+var placeholder = regexp.MustCompile(`\{\{\s*(\w+)\s*\}\}`)
+
+func (p webhookPayload) placeholders() map[string]string {
+	return map[string]string{
+		"event": p.Event, "project": p.Project, "monitor": p.Monitor, "target": p.Target, "error": p.Error,
+		"at": p.At, "down_for_seconds": strconv.FormatInt(p.DownForSeconds, 10), "text": p.Text,
+	}
+}
+
+func ValidateBody(template string) error {
+	if utf8.RuneCountInString(template) > MaxBodyLength {
+		return errors.New("the body is too long")
+	}
+	if !json.Valid([]byte(template)) || !strings.HasPrefix(strings.TrimSpace(template), "{") {
+		return errors.New("the body must be a json object")
+	}
+	known := webhookPayload{}.placeholders()
+	for _, match := range placeholder.FindAllStringSubmatch(template, -1) {
+		if _, ok := known[match[1]]; !ok {
+			return fmt.Errorf("unknown placeholder %s", match[0])
+		}
+	}
+	return nil
+}
+
+func expand(template string, values map[string]string) ([]byte, error) {
+	if err := ValidateBody(template); err != nil {
+		return nil, err
+	}
+	var failed error
+	expanded := placeholder.ReplaceAllStringFunc(template, func(match string) string {
+		quoted, err := json.Marshal(values[placeholder.FindStringSubmatch(match)[1]])
+		if err != nil {
+			failed = err
+			return match
+		}
+		return string(quoted[1 : len(quoted)-1])
+	})
+	return []byte(expanded), failed
+}
+
+// body builds the request body in the format the channel expects.
+func body(channel store.AlertChannel, e Event) ([]byte, error) {
+	switch channel.Kind {
 	case "discord":
 		return json.Marshal(map[string]string{"content": e.Text()})
 	case "slack":
@@ -87,12 +134,16 @@ func body(kind string, e Event) ([]byte, error) {
 		if e.CertDaysLeft > 0 {
 			name = "certificate"
 		}
-		return json.Marshal(webhookPayload{
+		payload := webhookPayload{
 			Event: name, Project: e.Project, Monitor: e.Monitor, Target: e.Target, Error: e.Error,
 			At: e.At.UTC().Format(time.RFC3339), DownForSeconds: int64(e.DownFor / time.Second), Text: e.Text(),
-		})
+		}
+		if channel.Body != "" {
+			return expand(channel.Body, payload.placeholders())
+		}
+		return json.Marshal(payload)
 	default:
-		return nil, fmt.Errorf("unknown alert channel kind %q", kind)
+		return nil, fmt.Errorf("unknown alert channel kind %q", channel.Kind)
 	}
 }
 
@@ -111,7 +162,7 @@ var client = &http.Client{Timeout: sendTimeout}
 // with a network error or a 429 or 5xx answer, waiting retryWait in between.
 // A repeated alert is harmless, so the retry needs no deduplication.
 func Send(ctx context.Context, channel store.AlertChannel, e Event, retryWait time.Duration) error {
-	payload, err := body(channel.Kind, e)
+	payload, err := body(channel, e)
 	if err != nil {
 		return err
 	}

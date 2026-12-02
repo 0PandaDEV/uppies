@@ -230,6 +230,7 @@ create table if not exists alert_channels (
 	id integer primary key,
 	kind text not null check (kind in ('webhook', 'discord', 'slack', 'email')),
 	url text not null check (length(url) between 1 and 2048),
+	body text not null default '' check (length(body) <= 4096),
 	created_at_ms integer not null
 ) strict;
 

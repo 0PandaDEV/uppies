@@ -331,7 +331,7 @@ func TestAMonitorAlertsTheChannelsItNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A new channel is alerted by every monitor there is.
-	hook, err := s.CreateAlertChannel(ctx, AlertChannel{Kind: "webhook", URL: "https://example.com/hook"}, 1)
+	hook, err := s.CreateAlertChannel(ctx, AlertChannel{Kind: "webhook", URL: "https://example.com/hook", Body: `{"a":"b"}`}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -360,7 +360,7 @@ func TestAMonitorAlertsTheChannelsItNames(t *testing.T) {
 	if channels, err := s.MonitorChannels(ctx, second); err != nil || len(channels) != 0 {
 		t.Fatalf("after deleting its channel: got %+v err=%v, want none", channels, err)
 	}
-	if all, err := s.AlertChannels(ctx); err != nil || len(all) != 1 || all[0].ID != hook {
+	if all, err := s.AlertChannels(ctx); err != nil || len(all) != 1 || all[0].ID != hook || all[0].Body != `{"a":"b"}` {
 		t.Fatalf("all channels: got %+v err=%v, want the webhook", all, err)
 	}
 	if err := s.DeleteAlertChannel(ctx, mail); !errors.Is(err, ErrNotFound) {

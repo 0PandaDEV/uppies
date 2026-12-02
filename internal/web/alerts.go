@@ -58,6 +58,9 @@ func (s *Server) handleCreateChannel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	channel := store.AlertChannel{Kind: r.PostForm.Get("kind"), URL: strings.TrimSpace(r.PostForm.Get("url"))}
+	if channel.Kind == "webhook" {
+		channel.Body = strings.TrimSpace(strings.ReplaceAll(r.PostForm.Get("body"), "\r\n", "\n"))
+	}
 	problems := make(map[string]string)
 	if !slices.Contains(store.AlertChannelKinds, channel.Kind) {
 		problems["kind"] = "choose a kind."
@@ -70,6 +73,11 @@ func (s *Server) handleCreateChannel(w http.ResponseWriter, r *http.Request) {
 		problems["url"] = "that is too long."
 	} else if err := validate(channel.URL); err != nil {
 		problems["url"] = err.Error() + "."
+	}
+	if channel.Body != "" {
+		if err := alert.ValidateBody(channel.Body); err != nil {
+			problems["body"] = err.Error() + "."
+		}
 	}
 	if len(problems) > 0 {
 		page.NewChannel, page.Problems = channel, problems

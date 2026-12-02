@@ -208,6 +208,13 @@ email address or an HTTP(S) webhook URL, as appropriate. PATCH can change
 either field. Include the destination when changing the kind. Reads return
 `id` and `kind`.
 
+A `webhook` channel also takes a write-only `body`: a JSON object of up to
+4,096 characters, sent instead of the default payload. Put the placeholders
+`{{ event }}`, `{{ project }}`, `{{ monitor }}`, `{{ target }}`,
+`{{ error }}`, `{{ at }}`, `{{ down_for_seconds }}` or `{{ text }}` inside
+its strings. Send `""` to restore the default. Changing to another kind
+clears it.
+
 To use a new channel, assign it on the monitor. Editing its destination
 redirects alerts from existing assignments. Deleting it clears them.
 

@@ -21,7 +21,7 @@
   {{end}}
 </div>
 <p class="hint">a new channel is alerted by every monitor there is. a monitor added later chooses its channels in its settings.</p>
-<dialog id="add-channel" aria-labelledby="add-channel-heading"{{if or (index .Problems "kind") (index .Problems "url")}} data-open-on-load{{end}}>
+<dialog id="add-channel" aria-labelledby="add-channel-heading"{{if or (index .Problems "kind") (index .Problems "url") (index .Problems "body")}} data-open-on-load{{end}}>
   <h2 id="add-channel-heading">add an alert channel</h2>
   <form class="form" method="post" action="/admin/alerts">
     <div class="field">
@@ -29,13 +29,19 @@
       <select id="kind" name="kind" aria-describedby="kind-hint">
         {{range .ChannelKinds}}<option value="{{.}}"{{if eq . $.NewChannel.Kind}} selected{{end}}>{{.}}</option>{{end}}
       </select>
-      <p class="hint" id="kind-hint">webhook sends json with every detail. discord and slack send one line of text to an incoming webhook. email needs uppies to be started with an smtp server.</p>
+      <p class="hint" id="kind-hint">webhook sends json with every detail, or the body given below. discord and slack send one line of text to an incoming webhook. email needs uppies to be started with an smtp server.</p>
       {{with index .Problems "kind"}}<p class="problem">{{.}}</p>{{end}}
     </div>
     <div class="field">
       <label for="url">url or email address</label>
       <input id="url" name="url" value="{{.NewChannel.URL}}" required maxlength="2048" autocapitalize="none" spellcheck="false"{{if index .Problems "url"}} aria-invalid="true" aria-describedby="url-problem"{{end}}>
       {{with index .Problems "url"}}<p class="problem" id="url-problem">{{.}}</p>{{end}}
+    </div>
+    <div class="field">
+      <label for="body">webhook body (optional)</label>
+      <textarea id="body" name="body" rows="5" maxlength="4096" spellcheck="false" aria-describedby="body-hint{{if index .Problems "body"}} body-problem{{end}}"{{if index .Problems "body"}} aria-invalid="true"{{end}}>{{.NewChannel.Body}}</textarea>
+      <p class="hint" id="body-hint">webhook only. a json object sent instead of the default one, such as <code>{{"{\"title\": \"{{ monitor }}\", \"body\": \"{{ text }}\"}"}}</code>. placeholders go inside strings: event, project, monitor, target, error, at, down_for_seconds, text.</p>
+      {{with index .Problems "body"}}<p class="problem" id="body-problem">{{.}}</p>{{end}}
     </div>
     <div class="actions"><button class="button" type="submit">add channel</button><button class="button quiet" type="button" data-close-dialog>cancel</button></div>
   </form>

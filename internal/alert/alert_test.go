@@ -109,3 +109,31 @@ func TestSendRetriesPassingFailuresOnly(t *testing.T) {
 		})
 	}
 }
+
+func TestCustomWebhookBody(t *testing.T) {
+	channel := store.AlertChannel{Kind: "webhook", Body: `{"title":"{{monitor}}","body":"{{ error }}","seconds":"{{ down_for_seconds }}"}`}
+	got, err := body(channel, Event{Monitor: `a "b" \ {{ text }}`, Error: "line one\nline two", Down: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `{"title":"a \"b\" \\ {{ text }}","body":"line one\nline two","seconds":"0"}`
+	if string(got) != want {
+		t.Fatalf("got %s, want %s", got, want)
+	}
+}
+
+func TestValidateBody(t *testing.T) {
+	tests := map[string]bool{
+		`{"a":"{{ text }}"}`: true,
+		`{"a":"{{ nope }}"}`: false,
+		`{"a":{{ text }}}`:   false,
+		`["{{ text }}"]`:     false,
+		`null`:               false,
+		`{} {}`:              false,
+	}
+	for template, ok := range tests {
+		if err := ValidateBody(template); (err == nil) != ok {
+			t.Errorf("%s: got err=%v, want ok=%v", template, err, ok)
+		}
+	}
+}

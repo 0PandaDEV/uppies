@@ -286,6 +286,10 @@ func TestAlertChannelsBelongToTheInstallAndMonitorsChooseThem(t *testing.T) {
 	if resp.StatusCode != http.StatusUnprocessableEntity {
 		t.Fatalf("add an email channel with a url: got %d, want 422", resp.StatusCode)
 	}
+	resp = s.post(t, s.admin, alerts, url.Values{"kind": {"webhook"}, "url": {chat.URL}, "body": {`{"a":"{{ nope }}"}`}}, nil)
+	if resp.StatusCode != http.StatusUnprocessableEntity {
+		t.Fatalf("add a webhook with an unknown placeholder: got %d, want 422", resp.StatusCode)
+	}
 	resp = s.post(t, s.admin, alerts, url.Values{"kind": {"slack"}, "url": {chat.URL}}, nil)
 	if resp.StatusCode != http.StatusSeeOther {
 		t.Fatalf("add: got %d, want 303", resp.StatusCode)
@@ -298,7 +302,7 @@ func TestAlertChannelsBelongToTheInstallAndMonitorsChooseThem(t *testing.T) {
 		t.Fatalf("got %d channel(s), want exactly the one added by the admin", len(channels))
 	}
 	channel := fmt.Sprintf("%s/%d", alerts, channels[0].ID)
-	if status, page := s.get(t, s.admin, alerts); status != http.StatusOK || !strings.Contains(page, chat.URL) {
+	if status, page := s.get(t, s.admin, alerts); status != http.StatusOK || !strings.Contains(page, chat.URL) || !strings.Contains(page, "{{ monitor }}") {
 		t.Errorf("alerts page: got %d, want 200 with the channel listed", status)
 	}
 

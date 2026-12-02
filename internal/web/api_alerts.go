@@ -24,6 +24,7 @@ func channelJSON(c store.AlertChannel) apiChannel {
 type channelPatch struct {
 	Kind        *string `json:"kind"`
 	Destination *string `json:"destination"`
+	Body        *string `json:"body"`
 }
 
 func (input channelPatch) apply(c *store.AlertChannel) error {
@@ -35,6 +36,15 @@ func (input channelPatch) apply(c *store.AlertChannel) error {
 	if creating || input.Kind != nil {
 		if !slices.Contains(store.AlertChannelKinds, c.Kind) {
 			return invalidAPIField("kind", "Use a supported alert channel kind.")
+		}
+	}
+	if c.Kind != "webhook" {
+		c.Body = ""
+	}
+	if input.Body != nil {
+		c.Body = strings.TrimSpace(*input.Body)
+		if c.Body != "" && (c.Kind != "webhook" || alert.ValidateBody(c.Body) != nil) {
+			return invalidAPIField("body", "Use a JSON object with known placeholders on a webhook channel.")
 		}
 	}
 	if input.Destination != nil {

@@ -30,6 +30,16 @@ func TestAPIAlertChannelCRUDRedactsDestinationsAndPreservesAssignments(t *testin
 		t.Fatal("expected redacted channel results")
 	}
 
+	const secret = "private-key"
+	s.api(t, http.MethodPatch, paths+"/1", token, `{"body":"{\"a\":\"{{ nope }}\"}"}`, http.StatusUnprocessableEntity)
+	s.api(t, http.MethodPatch, paths+"/1", token, `{"body":"{\"key\":\"`+secret+`\"}"}`, http.StatusNoContent)
+	if _, read := s.api(t, http.MethodGet, paths+"/1", token, "", http.StatusOK); strings.Contains(read, secret) {
+		t.Fatal("expected a redacted body")
+	}
+	if stored, err := s.store.AlertChannel(ctx, 1); err != nil || stored.Body != `{"key":"`+secret+`"}` {
+		t.Fatalf("body was not stored: err=%v", err)
+	}
+
 	if err := s.store.SetMonitorChannels(ctx, 1, []int64{1}); err != nil {
 		t.Fatal(err)
 	}

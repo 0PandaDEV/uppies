@@ -544,6 +544,9 @@ alter table instance_images_new rename to instance_images;
 alter table projects add column description text not null default '' check (length(description) <= 2000);
 update projects set description = tagline where description = '';
 `,
+	`
+alter table alert_channels add column body text not null default '' check (length(body) <= 4096);
+`,
 }
 
 // Open opens the database file at path, creating and migrating it as needed.
