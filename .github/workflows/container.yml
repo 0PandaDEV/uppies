@@ -19,13 +19,10 @@ concurrency:
 
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
-    env:
-      IMAGE: ghcr.io/schmayterling/uppies
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,7 +35,12 @@ jobs:
 
       - name: Build and publish linux/amd64 and linux/arm64 images
         run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tags=(--tag "$image:sha-$GITHUB_SHA")
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            tags+=(--tag "$image:latest")
+          fi
           docker buildx create --driver docker-container --use
           docker buildx build --platform linux/amd64,linux/arm64 --push \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --tag "$IMAGE:latest" --tag "$IMAGE:sha-$GITHUB_SHA" .
+            "${tags[@]}" .
